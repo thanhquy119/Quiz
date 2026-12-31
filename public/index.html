@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ebedef">
+  <meta name="description" content="Tạo quiz với ChatGPT, làm bài và xem giải thích ngay trên Quiz Mờ.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Quiz Mờ">
+  <title>Quiz Mờ</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/quiz-192.png">
+  <script src="/assets/theme.js?v=6"></script>
+  <link rel="stylesheet" href="/assets/site.css?v=17">
+  <script type="module" src="/assets/app.js?v=21"></script>
+</head>
+<body>
+  <div class="shell">
+    <div class="workspace">
+      <header class="topbar">
+        <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Chế độ tối" aria-pressed="false">
+          <span class="theme-moon" data-icon="moon"></span><span class="theme-sun" data-icon="sun"></span>
+        </button>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="quiz-drag-layer" aria-hidden="true" inert>
+    <div class="quiz-drag-backdrop"></div>
+    <section id="quiz-folder-drop" hidden>
+      <p>Thả vào thư mục</p>
+      <div class="folder-drop-grid"></div>
+    </section>
+    <div id="quiz-drop-target">
+      <div class="quiz-drop-label"><span data-icon="trash"></span><span>Thả để xóa</span></div>
+    </div>
+  </div>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <header class="dialog-head">
+        <h2 id="import-title">Tạo quiz</h2>
+        <button class="icon-button" type="button" id="close-import" aria-label="Đóng"><span data-icon="x"></span></button>
+      </header>
+      <div class="import-body">
+        <div class="menu-field format-field"><span>Định dạng câu lệnh</span><div id="question-format-menu"></div></div>
+        <div class="import-actions">
+          <button class="button secondary" type="button" data-copy-json><span data-icon="copy"></span><span data-copy-label>Sao chép câu lệnh</span></button>
+          <button class="button secondary" type="button" data-pick-json><span data-icon="file"></span> Mở tệp .json</button>
+          <input type="file" name="jsonFile" accept=".json,application/json" hidden>
+        </div>
+        <label>Dán dữ liệu JSON từ ChatGPT
+          <textarea name="payload" rows="9" maxlength="165000" required spellcheck="false" placeholder='{"title":"Tên quiz","questions":[...]}'></textarea>
+        </label>
+        <p id="import-error" class="message" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-foot"><button class="button primary" type="submit"><span data-icon="check"></span> Nhập và mở quiz</button></footer>
+    </form>
+  </dialog>
+  <dialog id="folder-dialog" aria-labelledby="folder-title">
+    <form id="folder-form" class="library-dialog-form">
+      <header class="dialog-head">
+        <h2 id="folder-title">Tạo thư mục</h2>
+        <button class="icon-button" type="button" data-close-library-dialog aria-label="Đóng"><span data-icon="x"></span></button>
+      </header>
+      <div class="import-body">
+        <label>Tên thư mục
+          <input name="folderName" maxlength="60" required placeholder="Ví dụ: Tiếng Pháp" autofocus>
+        </label>
+        <p class="message" id="folder-error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-foot"><button class="button primary" type="submit"><span data-icon="check"></span> Lưu thư mục</button></footer>
+    </form>
+  </dialog>
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <form id="move-form" class="library-dialog-form">
+      <header class="dialog-head">
+        <h2 id="move-title">Di chuyển quiz</h2>
+        <button class="icon-button" type="button" data-close-library-dialog aria-label="Đóng"><span data-icon="x"></span></button>
+      </header>
+      <div class="import-body">
+        <p id="move-quiz-name"></p>
+        <div class="menu-field"><span>Thư mục đích</span><div id="destination-menu"></div></div>
+        <p class="message" id="move-error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-foot move-actions">
+        <button class="button secondary" type="button" data-pin-quiz><span data-icon="pin"></span><span id="pin-label">Ghim quiz</span></button>
+        <button class="button primary" type="submit"><span data-icon="check"></span> Di chuyển</button>
+      </footer>
+    </form>
+  </dialog>
+  <div id="toast">
+    <span id="toast-message" role="status"></span>
+    <button type="button" data-undo-removal hidden>Hoàn tác</button>
+  </div>
+  <dialog id="transfer-dialog" aria-labelledby="transfer-title">
+    <div class="library-dialog-form">
+      <header class="dialog-head">
+        <h2 id="transfer-title">Đồng bộ thư viện</h2>
+        <button class="icon-button" type="button" data-close-library-dialog aria-label="Đóng"><span data-icon="x"></span></button>
+      </header>
+      <div class="import-body transfer-body">
+        <p class="transfer-summary" id="transfer-summary"></p>
+        <div class="transfer-actions">
+          <button type="button" class="button secondary" data-show-qr aria-pressed="false"><span data-icon="qr"></span> Hiện mã QR</button>
+          <button type="button" class="button secondary" data-scan-qr aria-pressed="false"><span data-icon="scan"></span> Quét QR</button>
+        </div>
+        <section class="transfer-qr-panel" id="transfer-send" hidden>
+          <canvas id="transfer-qr" aria-label="Mã QR chia sẻ hoặc đồng bộ"></canvas>
+          <p class="transfer-qr-count" id="transfer-frame-count"></p>
+          <p class="transfer-hint">Trên thiết bị nhận, mở Đồng bộ và chọn Quét QR. Giữ mã QR trên màn hình đến khi nhận xong.</p>
+        </section>
+        <section class="transfer-qr-panel" id="transfer-receive" hidden>
+          <div class="transfer-camera">
+            <video id="transfer-video" autoplay muted playsinline></video>
+            <div class="transfer-camera-guide" aria-hidden="true"></div>
+          </div>
+          <progress id="transfer-progress" max="1" value="0" aria-label="Tiến độ quét thư viện"></progress>
+          <p class="transfer-qr-count" id="transfer-scan-count">Đưa mã QR vào khung</p>
+        </section>
+        <section class="transfer-qr-panel" id="transfer-legacy" hidden>
+          <button type="button" class="button primary" data-import-existing-library>Nhập thư viện từ liên kết đã mở</button>
+        </section>
+        <p id="transfer-status" class="message" role="status" hidden></p>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

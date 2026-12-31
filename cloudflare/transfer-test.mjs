@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import worker,{TransferQuota} from './transfer-worker.js';
+import {createCloudQr, readCloudQr,parseCloudQr} from '../public/assets/cloud-transfer.js';
+const db = new DatabaseSync(':memory:');
+const sql = {exec(query,...bindings) {
+  const stmt = db.prepare(query);
+  if (/^SELECT/i.test(query)) {
+    const records=stmt.all(...bindings);
+    return {toArray:()=>records,one:()=>records[0]};
+  }
+  stmt.run(...bindings);
+}};
+const ctx={storage:{sql,transactionSync:fn=>{db.exec('BEGIN');try{const x=fn();db.exec('COMMIT');return x;}catch(e){db.exec('ROLLBACK');throw e;}}}};
+const data = new Map();
+let writes=0,reads=0;
+const bucket = {async put(id, body) {writes++;data.set(id,new Uint8Array(body));},async get(id){reads++;const body=data.get(id);return body?{body,size:body.length}:null;},async delete(ids){for(const id of ids)data.delete(id);}};
+const quota=new TransferQuota(ctx,{TRANSFERS:bucket});
+const env={QUOTA:{idFromName:x=>x,get:()=>quota}};
+const request = (url,opts={})=>worker.fetch(new Request(url,{...opts,headers:{...opts.headers,Origin:'https://quiz-mo-pearl.vercel.app'}}),env);
+const endpoint='https://test.example';
+const original=Buffer.from('sample French quiz data '.repeat(100)).toString('base64url');
+const qr=await createCloudQr(original,{endpoint,request});
+assert.ok(parseCloudQr(qr));
+const {id}=parseCloudQr(qr);
+assert.ok(!Buffer.from(data.get(id)).includes(Buffer.from('French quiz')));
+assert.equal(await readCloudQr(qr,{endpoint,request}),original);
+const bad=qr.slice(0,-4)+(qr.endsWith('abcd')?'efgh':'abcd');
+await assert.rejects(()=>readCloudQr(bad,{endpoint,request}),/giải mã/);
+assert.equal((await worker.fetch(new Request(endpoint+'/transfer/'+id),env)).status,403);
+const day=Math.floor(Date.now()/86400000);
+sql.exec('UPDATE quota SET reads=500 WHERE day=?',day);
+assert.equal((await request(endpoint+'/transfer/'+id)).status,429);
+assert.equal(reads,2);
+sql.exec('UPDATE transfers SET expires=0 WHERE id=?',id);
+assert.equal((await request(endpoint+'/transfer/'+id)).status,404);
+await quota.prune();
+assert.equal(data.size,0);
+sql.exec('UPDATE quota SET writes=50 WHERE day=?',day);
+assert.equal(await createCloudQr(original,{endpoint,request}),null);
+assert.equal(writes,1);
+sql.exec('UPDATE quota SET writes=0 WHERE day=?',day);
+sql.exec('INSERT INTO transfers VALUES (?,?,?,?)','taken',128*1024*1024,Date.now()+60000,1);
+assert.equal(await createCloudQr(original,{endpoint,request}),null);
+assert.equal(writes,1);
+console.log('PASS AES-GCM roundtrip, tamper protection, origin guard, read/write caps, expiry, deletion and storage cap.');
