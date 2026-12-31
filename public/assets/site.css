@@ -407,6 +407,47 @@ textarea { resize: vertical; }
 .player-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .translate-toggle[aria-pressed="true"] { border-color: var(--field-border); background: var(--raised); }
 .prompt-translation-slot:empty, .option-translation-slot:empty { display: none; }
+.question-code {
+  --code-comment: #566574;
+  --code-keyword: #5c35a3;
+  --code-string: #116247;
+  --code-number: #9d450e;
+  --code-directive: #234d96;
+  margin: 0 0 19px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--dialog);
+}
+[data-theme="dark"] .question-code {
+  --code-comment: #aeb8c7;
+  --code-keyword: #d4b7ff;
+  --code-string: #a0dbb4;
+  --code-number: #ffc29e;
+  --code-directive: #a9caff;
+}
+.question-code-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 45px; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: 12px; font-weight: 650;
+}
+.question-code-copy.button { min-height: 34px; padding: 5px 9px; font-size: 12px; }
+.question-code pre {
+  margin: 0; padding: 14px; max-height: min(60vh, 480px); overflow: auto;
+  font: 13px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 4;
+}
+.question-code code { font: inherit; }
+.cpp-comment { color: var(--code-comment); }
+.cpp-keyword { color: var(--code-keyword); }
+.cpp-string { color: var(--code-string); }
+.cpp-number { color: var(--code-number); }
+.cpp-directive { color: var(--code-directive); }
+@media (hover: hover) and (pointer: fine) {
+  .question-code-copy { opacity: 0; transition: opacity .18s ease; }
+  .question-statement:hover .question-code-copy, .question-code-copy:focus-visible { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .question-code-copy.button { min-height: 44px; }
+}
 .translation-panel {
   margin: 0 0 16px; padding: 12px 15px; border-radius: 13px;
   background: var(--soft); border: 1px solid var(--line); display: grid; gap: 7px;

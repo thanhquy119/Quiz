@@ -1,6 +1,7 @@
 export const MAX_QUESTIONS = 30;
 export const MAX_TOKEN_LENGTH = 48000;
 export const MAX_QUIZ_BYTES = 160000;
+export const MAX_CODE_LENGTH = 12000;
 export const questionFormats = {
   single: 'Một đáp án',
   multiple: 'Nhiều đáp án',
@@ -125,6 +126,12 @@ export function normalizeQuiz(input) {
       const prompt = field(question.prompt, 720, label);
       const explanation = field(question.explanation, 620, 'Giải thích', false);
       const original = type === 'single' ? { prompt } : { type, prompt };
+      if (question.code != null) {
+        if (typeof question.code !== 'string' || !question.code.trim() || question.code.length > MAX_CODE_LENGTH) {
+          throw new Error(label + ' cần có đoạn mã hợp lệ (tối đa ' + MAX_CODE_LENGTH + ' ký tự).');
+        }
+        original.code = question.code.replace(/\r\n?/g, '\n');
+      }
       if (type === 'short_answer') {
         if (!Array.isArray(question.acceptedAnswers) || !question.acceptedAnswers.length || question.acceptedAnswers.length > 8) {
           throw new Error(label + ' cần từ 1 đến 8 đáp án được chấp nhận.');
@@ -142,7 +149,8 @@ export function normalizeQuiz(input) {
       } else {
         const choices = type === 'true_false' && question.options == null
           ? truthLabels[sourceLanguage.split('-')[0]] || truthLabels.vi : question.options;
-        if (!Array.isArray(choices) || choices.length < 2 || choices.length > 4 || (type === 'true_false' && choices.length !== 2)) {
+        const maxChoices = original.code && type === 'single' ? 8 : 4;
+        if (!Array.isArray(choices) || choices.length < 2 || choices.length > maxChoices || (type === 'true_false' && choices.length !== 2)) {
           throw new Error(label + ' có số lựa chọn không hợp lệ.');
         }
         const options = choices.map(option => field(option, 280, 'Lựa chọn'));

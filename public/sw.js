@@ -1,14 +1,14 @@
 const CACHE_PREFIX = 'quiz-mo-shell-';
-const CACHE_NAME = CACHE_PREFIX + '21';
+const CACHE_NAME = CACHE_PREFIX + '22';
 const OFFLINE_PAGE = '/';
 const ASSETS = [
   '/assets/theme.js?v=6',
-  '/assets/site.css?v=17',
-  '/assets/app.js?v=21',
-  '/assets/quiz.js?v=9',
+  '/assets/site.css?v=18',
+  '/assets/app.js?v=22',
+  '/assets/quiz.js?v=10',
   '/assets/samples.js?v=5',
   '/assets/quiz-drag.js?v=5',
-  '/assets/library-transfer.js?v=6',
+  '/assets/library-transfer.js?v=7',
   '/assets/qr-vendor.js?v=1',
   '/assets/cloud-transfer.js?v=1',
   '/assets/inter-vietnamese-wght-normal.woff2',

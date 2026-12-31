@@ -1,7 +1,7 @@
-import { correctChoices, decodeQuiz, describeAnswer, encodeQuiz, isCorrectAnswer, normalizeQuiz, questionFormats, quizId, readQuizAnswer, shortAnswerHint, vietnameseVocabularyTerm } from './quiz.js?v=9';
+import { correctChoices, decodeQuiz, describeAnswer, encodeQuiz, isCorrectAnswer, normalizeQuiz, questionFormats, quizId, readQuizAnswer, shortAnswerHint, vietnameseVocabularyTerm } from './quiz.js?v=10';
 import { samples } from './samples.js?v=5';
 import { enableQuizDrag } from './quiz-drag.js?v=5';
-import { assembleLibraryFrames, createFramesFromToken, encodeLibraryTransfer, decodeLibraryTransfer, mergeLibraryBackup, parseLibraryFrame, SINGLE_QR_LIMIT, validOrder } from './library-transfer.js?v=6';
+import { assembleLibraryFrames, createFramesFromToken, encodeLibraryTransfer, decodeLibraryTransfer, mergeLibraryBackup, parseLibraryBackup, parseLibraryFrame, MAX_BACKUP_BYTES, SINGLE_QR_LIMIT, validOrder } from './library-transfer.js?v=7';
 import { createCloudQr, parseCloudQr, readCloudQr } from './cloud-transfer.js?v=1';
 import { createQr, readQr } from './qr-vendor.js?v=1';
 
@@ -757,6 +757,23 @@ function questionPrompt(question) {
   return term ? displayPrompt(term) + ' nghĩa là gì trong tiếng Việt?' : displayPrompt(question.prompt);
 }
 
+function renderQuestionCode(source) {
+  if (!source) return '';
+  const tokens = /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(?<directive>^[\t ]*#[\t ]*\w+)|(?<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(?<keyword>\b(?:alignas|auto|bool|break|case|catch|char|class|const|constexpr|continue|default|delete|do|double|else|enum|explicit|extern|false|final|float|for|friend|if|inline|int|long|namespace|new|noexcept|nullptr|operator|override|private|protected|public|return|short|signed|static|struct|switch|template|this|throw|true|try|typedef|typename|union|unsigned|using|virtual|void|volatile|while)\b)|(?<number>\b(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b)/gm;
+  let highlighted = '';
+  let offset = 0;
+  for (const match of source.matchAll(tokens)) {
+    const type = Object.keys(match.groups).find(key => match.groups[key] !== undefined);
+    highlighted += escaped(source.slice(offset, match.index))
+      + '<span class="cpp-' + type + '">' + escaped(match[0]) + '</span>';
+    offset = match.index + match[0].length;
+  }
+  highlighted += escaped(source.slice(offset));
+  return '<div class="question-code"><div class="question-code-bar"><span>C++</span>'
+    + '<button type="button" class="button secondary question-code-copy" data-copy-code aria-label="Sao chép mã C++">'
+    + icon('copy', 15) + ' Sao chép</button></div><pre tabindex="0" aria-label="Đoạn mã C++"><code>' + highlighted + '</code></pre></div>';
+}
+
 function translatedText(original, translated) {
   return translated && !sameText(original, translated) ? translated : '';
 }
@@ -836,7 +853,8 @@ function renderPlayer(enterQuestion = true) {
   const question = quiz.questions[index];
   const chosen = drafts[index];
   const translation = review ? null : attempt.translations.get(question);
-  const canTranslate = !done && !review && !vietnameseVocabularyTerm(question);
+  const canTranslate = !done && !review && !vietnameseVocabularyTerm(question)
+    && !(question.code && (quiz.sourceLanguage === 'vi' || question.options?.length > 4));
   const controls = '<div class="player-top"><button class="text-button" data-page="home">' + icon('back', 18)
     + ' Thư viện</button><div class="player-tools">'
     + (canTranslate ? '<button type="button" class="button secondary translate-toggle" data-translate aria-pressed="' + Boolean(translation && translation.status !== 'error') + '"'
@@ -869,9 +887,10 @@ function renderPlayer(enterQuestion = true) {
     + (review ? 'Ôn câu sai · ' : '') + escaped(quiz.title) + '</h1><span>Câu ' + (index + 1) + ' / ' + count + '</span></header>'
     + '<progress max="' + count + '" value="' + answeredCount + '" aria-label="Số câu đã trả lời"></progress>'
     + '<div' + (enterQuestion ? ' class="question-enter"' : '') + '>'
-    + '<p class="question-type">' + (typeLabel || 'Chọn một đáp án') + '</p>'
+    + '<div class="question-statement"><p class="question-type">' + (typeLabel || 'Chọn một đáp án') + '</p>'
     + '<h2 tabindex="-1" id="question-title">' + escaped(questionPrompt(question)) + '</h2>'
     + '<div class="prompt-translation-slot" data-translation-prompt aria-live="polite">' + renderTranslationPrompt(question, translation) + '</div>'
+    + renderQuestionCode(question.code) + '</div>'
     + renderAnswerInput(question, answered ? answers[index] : chosen, answered, translation, attempt.optionOrders[attempt.order[index]], attempt.firstWrongAnswers[index]) + '</div>'
     + (answered ? '<div class="feedback' + (correct && autoAdvanceTimer !== null ? ' auto-advance' : '') + '" role="status"><strong>' + (correct ? 'Chính xác!' : 'Đáp án đúng · ' + escaped(answerKeyLabel(question)))
       + '</strong>' + (question.explanation ? '<p>' + escaped(question.explanation) + '</p>' : '') + '</div>' : '')
@@ -1199,7 +1218,7 @@ async function scanLibraryQr() {
 transferDialog.addEventListener('close', stopTransfer);
 window.addEventListener('pagehide', stopTransfer);
 
-async function importLibrary(backup, active = () => true) {
+async function importLibrary(backup, active = () => true, dialog = transferDialog) {
   const before = localStorage.getItem(storageKey);
   const merged = await mergeLibraryBackup(libraryData(), backup, samples);
   if (!active()) return;
@@ -1222,7 +1241,7 @@ async function importLibrary(backup, active = () => true) {
     }
     saveTranslationCache();
   }
-  transferDialog.close();
+  dialog.close();
   if (page === 'home') renderLibrary();
   else go('home');
   notify('Đã nhập ' + merged.quizCount + ' quiz');
@@ -1411,6 +1430,7 @@ function quizPrompt(format) {
   return [
     'Dựa vào tài liệu em gửi, soạn từ 1 đến 30 câu. Chỉ xuất JSON hợp lệ với khung {"title":"Tên quiz","subject":"Môn học","sourceLanguage":"fr","questions":[...]}.',
     'Đổi sourceLanguage theo ngôn ngữ đề (fr, en, vi…). Mỗi câu có prompt bằng ngôn ngữ đề, explanation ngắn bằng tiếng Việt và các trường theo dạng bên dưới. Các lựa chọn và đáp án điền theo ngôn ngữ yêu cầu. Khi hỏi nghĩa từ tiếng Pháp, viết lời hỏi tiếng Việt, ghi từ tiếng Pháp vào vocabularyTerm và liệt kê các nghĩa tiếng Việt tương đương trong acceptedAnswers.',
+    'Với câu có mã C++, để câu hỏi trong prompt và đặt mã nguyên văn trong trường code, giữ nguyên xuống dòng và thụt lề.',
     ...(format === 'mixed' ? ['Kết hợp các dạng sau tùy nội dung, trong cùng một quiz.'] : []),
     ...selected,
     'Với đề ngoại ngữ, thêm vi.prompt là bản dịch câu hỏi và vi.options là bản dịch toàn bộ lựa chọn theo đúng thứ tự nếu có. Với câu điền đáp án, vi chỉ có prompt. Với đề tiếng Việt, bỏ vi.'
@@ -1437,17 +1457,41 @@ async function saveAndOpen(quiz, dialog) {
 }
 
 jsonFileInput.addEventListener('change', async () => {
-  const [file] = jsonFileInput.files;
-  if (!file) return;
+  const files = jsonFileInput.files;
+  if (!files.length) return;
+  const active = () => importDialog.open && jsonFileInput.files === files;
   importError.hidden = true;
   try {
-    if (file.size > maxImportSize) throw new Error('Tệp JSON quá lớn. Hãy chia thành nhiều quiz nhỏ hơn.');
-    const content = await file.text();
-    if (!importDialog.open || jsonFileInput.files[0] !== file) return;
-    importPayload.value = content;
-    importPayload.focus();
+    if ([...files].reduce((size, file) => size + file.size, 0) > MAX_BACKUP_BYTES) {
+      throw new Error('Tổng dung lượng tệp quá lớn. Hãy chia thành nhiều lượt nhập.');
+    }
+    if (files.length === 1) {
+      const content = await files[0].text();
+      if (!active()) return;
+      let data;
+      try { data = JSON.parse(content); } catch {}
+      if (data?.format === 'quiz-mo-library') {
+        await importLibrary(parseLibraryBackup(content), active, importDialog);
+      } else {
+        if (files[0].size > maxImportSize) throw new Error('Tệp JSON quá lớn. Hãy chia thành nhiều quiz nhỏ hơn.');
+        importPayload.value = content;
+        importPayload.focus();
+      }
+    } else {
+      const quizzes = await Promise.all([...files].map(async file => {
+        try {
+          if (file.size > maxImportSize) throw new Error('Tệp quá lớn.');
+          const quiz = normalizeQuiz(JSON.parse(await file.text()));
+          return { ...quiz, id: await quizId(quiz) };
+        } catch (error) {
+          throw new Error(file.name + ' · ' + (error instanceof SyntaxError ? 'JSON không hợp lệ.' : error.message));
+        }
+      }));
+      if (active()) await importLibrary({ format: 'quiz-mo-library', version: 1,
+        library: { quizzes, folders: [], quizDetails: [], hiddenSamples: [], progress: {} } }, active, importDialog);
+    }
   } catch (error) {
-    if (!importDialog.open || jsonFileInput.files[0] !== file) return;
+    if (!active()) return;
     importError.textContent = error.message;
     importError.hidden = false;
     jsonFileInput.value = '';
@@ -1596,6 +1640,12 @@ document.addEventListener('click', async event => {
     if (quiz) begin(quiz);
   } else if ('copyEndpoint' in data) {
     await copyWithNotice(location.origin + '/mcp');
+  } else if ('copyCode' in data) {
+    const source = attempt?.quiz.questions[attempt.index]?.code;
+    if (!source) return;
+    const copied = await copyText(source);
+    if (copied && button.isConnected) button.innerHTML = icon('check', 15) + ' Đã sao chép';
+    notify(copied ? 'Đã sao chép mã C++' : 'Trình duyệt không cho phép sao chép.');
   } else if ('copyJson' in data) {
     const copied = await copyText(quizPrompt(importForm.elements.questionFormat.value), importDialog);
     copyPromptLabel.textContent = copied ? 'Đã sao chép' : 'Không sao chép được';

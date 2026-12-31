@@ -13,8 +13,8 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="/icons/quiz-192.png">
   <script src="/assets/theme.js?v=6"></script>
-  <link rel="stylesheet" href="/assets/site.css?v=17">
-  <script type="module" src="/assets/app.js?v=21"></script>
+  <link rel="stylesheet" href="/assets/site.css?v=18">
+  <script type="module" src="/assets/app.js?v=22"></script>
 </head>
 <body>
   <div class="shell">
@@ -48,7 +48,7 @@
         <div class="import-actions">
           <button class="button secondary" type="button" data-copy-json><span data-icon="copy"></span><span data-copy-label>Sao chép câu lệnh</span></button>
           <button class="button secondary" type="button" data-pick-json><span data-icon="file"></span> Mở tệp .json</button>
-          <input type="file" name="jsonFile" accept=".json,application/json" hidden>
+          <input type="file" name="jsonFile" accept=".json,application/json" multiple hidden>
         </div>
         <label>Dán dữ liệu JSON từ ChatGPT
           <textarea name="payload" rows="9" maxlength="165000" required spellcheck="false" placeholder='{"title":"Tên quiz","questions":[...]}'></textarea>

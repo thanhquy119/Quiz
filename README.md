@@ -22,6 +22,8 @@ Một quiz có thể trộn các dạng câu hỏi. Chọn **Định dạng câu
 
 Các chỉ số đáp án bắt đầu từ 0. Câu điền đáp án giữ nguyên dấu khi so với mẫu và bỏ qua khác biệt về chữ hoa, chữ thường và khoảng trắng thừa. Với câu hỏi nghĩa tiếng Việt của từ vựng tiếng Pháp, thêm `vocabularyTerm` chứa từ hoặc cụm từ tiếng Pháp và viết đề bằng tiếng Việt. Quiz Mờ nhận các biến thể có sẵn trong `acceptedAnswers` và dùng Gemini đối chiếu nghĩa khi cần. Quiz cũ có mẫu đề hỏi nghĩa tiếng Việt được hiển thị bằng tiếng Việt khi nhận diện được từ vựng. Sau lần sai đầu, câu điền hiện gợi ý và cho sửa một lần. Sửa đúng được tính đúng. Nếu sai tiếp, quiz hiện đáp án và lời giải để người học tự chuyển câu. MCP hướng dẫn ChatGPT tự tạo gợi ý cho câu điền. Quiz thiếu gợi ý dùng gợi ý tự động.
 
+Với câu đọc mã C++, đặt mã trong trường `code` để giữ thụt lề và tô màu cú pháp. Câu chọn một có mã chấp nhận tối đa tám lựa chọn. Rê chuột vào phần đề hoặc dùng bàn phím để hiện nút **Sao chép**, nút luôn hiện trên màn hình cảm ứng. **Tạo quiz → Mở tệp .json** nhận nhiều tệp quiz cùng lúc hoặc một tệp thư viện Quiz Mờ có thư mục.
+
 ## Xóa quiz
 
 Giữ thẻ quiz rồi thả trong vùng góc dưới bên phải. Có thể nhấn phím Delete khi nút làm quiz đang được chọn bằng bàn phím. Nút Hoàn tác khôi phục quiz và điểm đã lưu.

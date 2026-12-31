@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { encodeQuiz, normalizeQuiz, MAX_QUESTIONS } from '../public/assets/quiz.js';
+import { encodeQuiz, normalizeQuiz, MAX_CODE_LENGTH, MAX_QUESTIONS } from '../public/assets/quiz.js';
 
-const serverVersion = '1.4.0';
+const serverVersion = '1.5.0';
 const maxRequestBytes = 200000;
 
 function buildServer(origin) {
@@ -22,8 +22,9 @@ function buildServer(origin) {
       questions: z.array(z.object({
         type: z.enum(['single', 'multiple', 'true_false', 'short_answer']).optional().describe('Mặc định là single.'),
         prompt: z.string().trim().min(1).max(720).describe('Nội dung câu hỏi.'),
-        options: z.array(z.string().trim().min(1).max(280)).min(2).max(4).optional().describe('Bắt buộc cho single và multiple. Với true_false có thể cung cấp hai nhãn theo thứ tự Đúng, Sai. Bỏ với short_answer.'),
-        answerIndex: z.number().int().min(0).max(3).optional().describe('Dành cho single. Chỉ số đáp án đúng, bắt đầu từ 0.'),
+        code: z.string().min(1).max(MAX_CODE_LENGTH).optional().describe('Mã nguồn C++ nếu câu hỏi có code. Giữ nguyên thụt lề và xuống dòng. Viết lời hỏi trong prompt.'),
+        options: z.array(z.string().trim().min(1).max(280)).min(2).max(8).optional().describe('Bắt buộc cho single và multiple. Tối đa 4 lựa chọn, riêng câu single có code tối đa 8. Với true_false có thể ghi hai nhãn Đúng, Sai. Bỏ với short_answer.'),
+        answerIndex: z.number().int().min(0).max(7).optional().describe('Dành cho single. Chỉ số đáp án đúng, bắt đầu từ 0.'),
         answerIndices: z.array(z.number().int().min(0).max(3)).min(2).max(4).optional().describe('Dành cho multiple. Các chỉ số đúng, bắt đầu từ 0.'),
         answer: z.boolean().optional().describe('Dành cho true_false. true nếu mệnh đề đúng, false nếu sai.'),
         acceptedAnswers: z.array(z.string().trim().min(1).max(280)).min(1).max(8).optional().describe('Dành cho short_answer. Liệt kê các cách diễn đạt đúng hoặc đồng nghĩa trong ngôn ngữ trả lời yêu cầu.'),
@@ -32,7 +33,7 @@ function buildServer(origin) {
         explanation: z.string().trim().max(620).optional().describe('Giải thích ngắn gọn vì sao đáp án đúng.'),
         vi: z.object({
           prompt: z.string().trim().min(1).max(980),
-          options: z.array(z.string().trim().min(1).max(400)).max(4).optional()
+          options: z.array(z.string().trim().min(1).max(400)).max(8).optional()
         }).optional().describe('Bản dịch tiếng Việt. Giữ thứ tự và số lượng lựa chọn. Bỏ vi.options ở câu điền và giữ nguyên chỗ trống, không điền đáp án vào bản dịch.')
       })).min(1).max(MAX_QUESTIONS)
     },

@@ -1,4 +1,4 @@
-import { normalizeQuiz, quizId, readQuizAnswer, isCorrectAnswer } from './quiz.js?v=9';
+import { normalizeQuiz, quizId, readQuizAnswer, isCorrectAnswer } from './quiz.js?v=10';
 
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const QR_CHUNK_SIZE = 1000;
