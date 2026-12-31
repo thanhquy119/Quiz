@@ -823,7 +823,7 @@ function renderAnswerInput(question, value, answered, translation, optionOrder, 
       const answerClass = correct.includes(number) ? ' correct' : answered && picked ? ' incorrect' : '';
       return '<button class="option' + (picked ? ' picked' : '') + answerClass + '" data-option="' + number
         + '" aria-pressed="' + picked + '"' + (answered ? ' disabled' : '') + '><span aria-hidden="true" class="option-letter'
-        + (multiple ? ' option-checkbox">' + icon('check', 15) : '">' + 'ABCD'[displayIndex]) + '</span>'
+        + (multiple ? ' option-checkbox">' + icon('check', 15) : '">' + String.fromCharCode(65 + displayIndex)) + '</span>'
         + '<span class="option-content"><span class="option-original">' + escaped(option) + '</span>'
         + '<span class="option-translation-slot" data-translation-option="' + number + '">' + renderOptionTranslation(option, translation, number) + '</span></span>'
         + (answerClass ? icon(answerClass === ' correct' ? 'check' : 'x', 19) : '') + '</button>';
