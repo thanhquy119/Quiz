@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'quiz-mo-shell-';
-const CACHE_NAME = CACHE_PREFIX + '22';
+const CACHE_NAME = CACHE_PREFIX + '23';
 const OFFLINE_PAGE = '/';
 const ASSETS = [
   '/assets/theme.js?v=6',
   '/assets/site.css?v=18',
-  '/assets/app.js?v=22',
+  '/assets/app.js?v=23',
   '/assets/quiz.js?v=10',
   '/assets/samples.js?v=5',
   '/assets/quiz-drag.js?v=5',

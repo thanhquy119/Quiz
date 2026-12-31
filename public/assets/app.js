@@ -853,8 +853,7 @@ function renderPlayer(enterQuestion = true) {
   const question = quiz.questions[index];
   const chosen = drafts[index];
   const translation = review ? null : attempt.translations.get(question);
-  const canTranslate = !done && !review && !vietnameseVocabularyTerm(question)
-    && !(question.code && (quiz.sourceLanguage === 'vi' || question.options?.length > 4));
+  const canTranslate = !done && !review && canTranslateQuestion(question, quiz);
   const controls = '<div class="player-top"><button class="text-button" data-page="home">' + icon('back', 18)
     + ' Thư viện</button><div class="player-tools">'
     + (canTranslate ? '<button type="button" class="button secondary translate-toggle" data-translate aria-pressed="' + Boolean(translation && translation.status !== 'error') + '"'
@@ -921,6 +920,11 @@ function refreshTranslation(session, question) {
 
 function translationKey(question) {
   return JSON.stringify([question.prompt, question.options || []]);
+}
+
+function canTranslateQuestion(question, quiz) {
+  return !vietnameseVocabularyTerm(question)
+    && !(question.code && (quiz.sourceLanguage === 'vi' || question.options?.length > 4));
 }
 
 function validTranslation(question, result) {
@@ -1311,7 +1315,7 @@ function prefetchQuizTranslations(session) {
   const job = (async () => {
     // Finish one small batch at a time, prioritizing the next questions.
     for (;;) {
-      const batch = unique.filter(question => !getCachedTranslation(question)
+      const batch = unique.filter(question => canTranslateQuestion(question, fullQuiz) && !getCachedTranslation(question)
         && !pendingTranslations.has(translationKey(question))).slice(0, translationBatchSize);
       if (!batch.length) return;
       await requestTranslations(batch);
