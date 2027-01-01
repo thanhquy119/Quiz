@@ -1,4 +1,4 @@
-import { normalizeQuiz, quizId, readQuizAnswer, isCorrectAnswer } from './quiz.js?v=10';
+import { describeAnswer, normalizeQuiz, quizId, readQuizAnswer, isCorrectAnswer } from './quiz.js?v=10';
 
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const QR_CHUNK_SIZE = 1000;
@@ -162,7 +162,30 @@ function mergeProgress(local, incoming, quiz, incomingDetails, localDetails) {
   return { best: best >= 0 ? best : undefined, attempt: useIncoming ? added.attempt : before.attempt };
 }
 
-export async function mergeLibraryBackup(current, backup, samples) {
+function migrateOptionProgress(oldProgress, oldQuiz, quiz) {
+  const previous = normalizeProgress(oldProgress, oldQuiz);
+  if (!previous?.attempt) return previous;
+  const { attempt } = previous;
+  const textKey = value => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  const mapChoice = (question, value, index) => {
+    if (value === null) return null;
+    const next = quiz.questions[index];
+    const target = textKey(describeAnswer(question, value));
+    const correct = isCorrectAnswer(question, value);
+    if (question.type === 'short_answer' && correct
+        && isCorrectAnswer(question, next.options[next.answerIndex])) return next.answerIndex;
+    const position = next.options.findIndex(option => textKey(option) === target);
+    return position >= 0 && correct === (position === next.answerIndex) ? position : null;
+  };
+  return { ...previous, attempt: { ...attempt,
+    answers: oldQuiz.questions.map((question, index) => mapChoice(question, attempt.answers[index], index)),
+    drafts: oldQuiz.questions.map((question, index) => mapChoice(question, attempt.drafts[index], index)),
+    optionOrders: oldQuiz.questions.map((question, index) =>
+      JSON.stringify(question.options) === JSON.stringify(quiz.questions[index].options) ? attempt.optionOrders[index] : null)
+  } };
+}
+
+export async function mergeLibraryBackup(current, backup, samples, { allowRevisions = false } = {}) {
   const incoming = checkBackup(backup).library;
   const quizzes = new Map(current.quizzes.map(quiz => [quiz.id, quiz]));
   const folders = new Map(current.folders.map(folder => [folder.id, folder]));
@@ -194,6 +217,26 @@ export async function mergeLibraryBackup(current, backup, samples) {
     // during a full library sync. All other IDs still use content deduplication.
     const suffix = entry.id.startsWith(baseId + '~') ? entry.id.slice(baseId.length + 1) : '';
     const id = /^[a-f0-9]{32}$/.test(suffix) ? entry.id : baseId;
+    const oldId = entry.replacesQuizId;
+    const previous = allowRevisions && typeof oldId === 'string' && oldId !== id ? quizzes.get(oldId) : null;
+    if (previous && previous.title === quiz.title && previous.subject === quiz.subject
+        && previous.questions.length === quiz.questions.length
+        && previous.questions.every((question, index) => {
+          const next = quiz.questions[index];
+          const number = /^OOP-\d+ · /.exec(question.prompt)?.[0];
+          return number && next.prompt.startsWith(number) && question.code && next.code
+            && (question.type === 'short_answer' || !question.type) && !next.type && next.options;
+        })) {
+      const oldDetails = details.get(oldId);
+      const moved = migrateOptionProgress(progress.get(oldId), previous, quiz);
+      const localDetails = details.get(id);
+      const merged = mergeProgress(progress.get(id), moved, quiz, oldDetails, localDetails);
+      if (merged) progress.set(id, merged);
+      if (oldDetails && !localDetails) details.set(id, { ...oldDetails, id });
+      quizzes.delete(oldId);
+      details.delete(oldId);
+      progress.delete(oldId);
+    }
     quizIds.set(entry.id, id);
     importedIds.add(id);
     const existing = quizzes.get(id);

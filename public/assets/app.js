@@ -1,7 +1,7 @@
 import { correctChoices, decodeQuiz, describeAnswer, encodeQuiz, isCorrectAnswer, normalizeQuiz, questionFormats, quizId, readQuizAnswer, shortAnswerHint, vietnameseVocabularyTerm } from './quiz.js?v=10';
 import { samples } from './samples.js?v=5';
 import { enableQuizDrag } from './quiz-drag.js?v=5';
-import { assembleLibraryFrames, createFramesFromToken, encodeLibraryTransfer, decodeLibraryTransfer, mergeLibraryBackup, parseLibraryBackup, parseLibraryFrame, MAX_BACKUP_BYTES, SINGLE_QR_LIMIT, validOrder } from './library-transfer.js?v=7';
+import { assembleLibraryFrames, createFramesFromToken, encodeLibraryTransfer, decodeLibraryTransfer, mergeLibraryBackup, parseLibraryBackup, parseLibraryFrame, MAX_BACKUP_BYTES, SINGLE_QR_LIMIT, validOrder } from './library-transfer.js?v=8';
 import { createCloudQr, parseCloudQr, readCloudQr } from './cloud-transfer.js?v=1';
 import { createQr, readQr } from './qr-vendor.js?v=1';
 
@@ -1224,7 +1224,7 @@ window.addEventListener('pagehide', stopTransfer);
 
 async function importLibrary(backup, active = () => true, dialog = transferDialog) {
   const before = localStorage.getItem(storageKey);
-  const merged = await mergeLibraryBackup(libraryData(), backup, samples);
+  const merged = await mergeLibraryBackup(libraryData(), backup, samples, { allowRevisions: dialog === importDialog });
   if (!active()) return;
   if (localStorage.getItem(storageKey) !== before) {
     throw new Error('Thư viện vừa thay đổi. Em hãy nhập lại.');
@@ -1460,6 +1460,11 @@ async function saveAndOpen(quiz, dialog) {
   begin(saved.get(id));
 }
 
+function importQuizFiles(quizzes, active) {
+  return importLibrary({ format: 'quiz-mo-library', version: 1,
+    library: { quizzes, folders: [], quizDetails: [], hiddenSamples: [], progress: {} } }, active, importDialog);
+}
+
 jsonFileInput.addEventListener('change', async () => {
   const files = jsonFileInput.files;
   if (!files.length) return;
@@ -1485,14 +1490,14 @@ jsonFileInput.addEventListener('change', async () => {
       const quizzes = await Promise.all([...files].map(async file => {
         try {
           if (file.size > maxImportSize) throw new Error('Tệp quá lớn.');
-          const quiz = normalizeQuiz(JSON.parse(await file.text()));
-          return { ...quiz, id: await quizId(quiz) };
+          const data = JSON.parse(await file.text());
+          const quiz = normalizeQuiz(data);
+          return { ...quiz, id: await quizId(quiz), replacesQuizId: data.replacesQuizId };
         } catch (error) {
           throw new Error(file.name + ' · ' + (error instanceof SyntaxError ? 'JSON không hợp lệ.' : error.message));
         }
       }));
-      if (active()) await importLibrary({ format: 'quiz-mo-library', version: 1,
-        library: { quizzes, folders: [], quizDetails: [], hiddenSamples: [], progress: {} } }, active, importDialog);
+      if (active()) await importQuizFiles(quizzes, active);
     }
   } catch (error) {
     if (!active()) return;
@@ -1509,7 +1514,11 @@ importForm.addEventListener('submit', async event => {
   importError.hidden = true;
   try {
     const value = importPayload.value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-    await saveAndOpen(normalizeQuiz(JSON.parse(value)), importDialog);
+    const data = JSON.parse(value);
+    const quiz = normalizeQuiz(data);
+    if (typeof data.replacesQuizId === 'string') {
+      await importQuizFiles([{ ...quiz, id: await quizId(quiz), replacesQuizId: data.replacesQuizId }], () => importDialog.open);
+    } else await saveAndOpen(quiz, importDialog);
   } catch (problem) {
     importError.textContent = problem instanceof SyntaxError ? 'Phần JSON chưa hợp lệ. Hãy sao chép toàn bộ nội dung ChatGPT trả về.' : problem.message;
     importError.hidden = false;

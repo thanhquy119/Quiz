@@ -511,7 +511,7 @@ progress::-moz-progress-bar { background: var(--ink); }
   background: var(--soft); border: 1px solid var(--border); color: var(--ink); font-size: 14px; border-radius: 10px;
 }
 .option-content { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.option-original { font-size: 15px; line-height: 1.5; font-weight: 530; }
+.option-original { font-size: 15px; line-height: 1.5; font-weight: 530; white-space: pre-wrap; }
 .option:hover:not(:disabled), .option.picked { border-color: var(--field-border); }
 .option:disabled { opacity: 1; }
 .option.correct { background: var(--choice); border-color: var(--muted); }
